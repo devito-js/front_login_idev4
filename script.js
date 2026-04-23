@@ -188,15 +188,20 @@ function showSection(sectionName) {
     // Carregar dados específicos da seção
     switch(sectionName) {
         case 'corredores':
+            stopAutoRefresh();
             loadCorredores();
             break;
         case 'voltas':
+            stopAutoRefresh();
             loadCorredoresForSelect();
             loadVoltasRecentes();
             break;
         case 'ranking':
             loadRanking();
+            startAutoRefresh();
             break;
+        default:
+            stopAutoRefresh();
     }
 }
 
@@ -420,15 +425,23 @@ async function handleVoltaSubmit(e) {
 
 async function loadVoltasRecentes() {
     try {
-        // Como não temos endpoint para voltas gerais, vamos simular carregando as últimas voltas
-        // Aqui você pode ajustar conforme sua API
+        const response = await fetch(`${API_BASE_URL}/corredores/voltas/recentes`);
+        const data = await response.json();
         const voltasList = document.getElementById('voltasRecentesList');
-        voltasList.innerHTML = `
-            <div style="text-align: center; padding: 20px; color: #aaa;">
-                <i class="fas fa-stopwatch" style="font-size: 2rem; margin-bottom: 10px; display: block;"></i>
-                <p>As voltas registradas aparecerão aqui</p>
-            </div>
-        `;
+        if (response.ok && data.length > 0) {
+            voltasList.innerHTML = data.map(v => `
+                <div class="volta-item">
+                    <strong>${v.corredor_nome} (${v.turma})</strong> - Tempo: <span class="volta-tempo">${v.tempo}s</span> <span class="volta-data">[${new Date(v.data).toLocaleString('pt-BR')}]</span>
+                </div>
+            `).join('');
+        } else {
+            voltasList.innerHTML = `
+                <div style="text-align: center; padding: 20px; color: #aaa;">
+                    <i class="fas fa-stopwatch" style="font-size: 2rem; margin-bottom: 10px; display: block;"></i>
+                    <p>Nenhuma volta registrada ainda</p>
+                </div>
+            `;
+        }
     } catch (error) {
         console.error('Erro:', error);
     }
@@ -627,19 +640,18 @@ async function checkApiStatus() {
 let autoRefreshInterval;
 
 function startAutoRefresh() {
+    stopAutoRefresh();
     autoRefreshInterval = setInterval(() => {
         if (document.querySelector('[data-section="ranking"]').classList.contains('active')) {
             loadRanking();
         }
-        if (document.querySelector('[data-section="voltas"]').classList.contains('active')) {
-            loadVoltasRecentes();
-        }
-    }, 30000); // 30 segundos
+    }, 5000); // 5 segundos
 }
 
 function stopAutoRefresh() {
     if (autoRefreshInterval) {
         clearInterval(autoRefreshInterval);
+        autoRefreshInterval = null;
     }
 }
 
